@@ -223,7 +223,7 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(data[-4:], bytes.fromhex("00010101"))
 
     def test_picture_effects_only_for_tested_models(self):
-        self.assertIn("Custom · Classic C9 (per bulb)", scene_library.picture_effects("R6871"))
+        self.assertIn("Custom · Classic C9", scene_library.picture_effects("R6871"))
         self.assertEqual(scene_library.picture_effects("H6076"), {})
 
 

@@ -43,7 +43,7 @@ CLASSIC_C9 = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 80, 0), (255, 176, 0)
 # Bulb counts of models tested with pictures.
 PICTURE_BULBS = {"R6871": 375, "H6871": 375}
 PICTURE_SCENES = [
-    {"category": "Custom", "name": "Classic C9 (per bulb)", "colors": CLASSIC_C9},
+    {"category": "Custom", "name": "Classic C9", "colors": CLASSIC_C9},
 ]
 
 CATEGORY_LABELS = {
