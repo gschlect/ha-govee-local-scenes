@@ -202,5 +202,30 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("Natural · Rainbow", scene_library.effect_names(bundled, "en"))
 
 
+class PictureTests(unittest.TestCase):
+    # Confirmed on two R6871 strings: every bulb holds its own colour.
+    def test_classic_c9_picture_matches_the_tested_packets(self):
+        packets = scene_library.picture_packets(375, scene_library.CLASSIC_C9)
+        self.assertEqual(len(packets), 33)
+        self.assertEqual(
+            packets[0].hex(" "), "a3 00 01 20 03 0f 00 64 00 00 00 05 00 4b 00 ff 00 00 17 4c"
+        )
+        self.assertEqual(
+            packets[-2].hex(" "), "a3 ff 01 5d 01 62 01 67 01 6c 01 71 01 76 01 00 00 00 00 6e"
+        )
+        self.assertEqual(packets[-1][:5], bytes.fromhex("33050a2003"))
+        self.assertTrue(all(len(p) == 20 for p in packets))
+
+    def test_bulbs_from_256_up_take_two_bytes(self):
+        data = scene_library.picture_data(258, [(1, 2, 3)])
+        # header, one group: 258 bulbs, colour, 2 high bulbs, 256 single bytes, 2 x 2 bytes
+        self.assertEqual(len(data), 8 + 2 + 3 + 2 + 256 + 4)
+        self.assertEqual(data[-4:], bytes.fromhex("00010101"))
+
+    def test_picture_effects_only_for_tested_models(self):
+        self.assertIn("Custom · Classic C9 (per bulb)", scene_library.picture_effects("R6871"))
+        self.assertEqual(scene_library.picture_effects("H6076"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

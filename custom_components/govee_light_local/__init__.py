@@ -7,6 +7,7 @@ from ipaddress import IPv4Address
 import logging
 
 from govee_local_api.controller import LISTENING_PORT
+from govee_local_api.light_capabilities import GOVEE_LIGHT_CAPABILITIES
 
 from homeassistant.components import network
 from homeassistant.const import Platform
@@ -17,6 +18,13 @@ from .const import DISCOVERY_TIMEOUT, DOMAIN
 from .coordinator import GoveeLocalApiCoordinator, GoveeLocalConfigEntry
 
 PLATFORMS: list[Platform] = [Platform.LIGHT]
+
+# Models govee-local-api doesn't list yet, mapped to the model they are sold as. R6871 is the
+# regulatory SKU of H6871 (govee-local-api issue #424, fixed on its develop branch).
+SKU_ALIASES = {"R6871": "H6871"}
+for _alias, _sku in SKU_ALIASES.items():
+    if _sku in GOVEE_LIGHT_CAPABILITIES:
+        GOVEE_LIGHT_CAPABILITIES.setdefault(_alias, GOVEE_LIGHT_CAPABILITIES[_sku])
 
 _LOGGER = logging.getLogger(__name__)
 

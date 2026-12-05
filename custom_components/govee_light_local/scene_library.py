@@ -5,6 +5,7 @@ import json
 import logging
 from pathlib import Path
 import socket
+import time
 from typing import TYPE_CHECKING, Any
 import urllib.request
 
@@ -25,6 +26,25 @@ GRAFFITI_SCENE = 3
 DIY_SCENE = 5
 SCENE_HEADERS = {1: 0x01, 2: 0x02, 3: 0x07, 4: 0x04, 5: 0x58, 6: 0x0A}
 DIY_HEADERS = {0x00: [0x04], 0x41: [0x58, 0x5A]}
+
+# Per-bulb pictures, in the format of the Govee app's Finger sketch (worked out from Bluetooth
+# captures by gavin-vbmedia/govee-ha-show): "a3" lines of kind 03, then 33 05 0a 20 03 to show it.
+#   <effect> <speed> <brightness> <background r g b> <groups, 2 bytes LE>
+#   per group: <bulbs, 2 LE> <r g b> <bulbs from 256 up, 2 LE> <bulbs below 256, a byte each>
+#              <the rest, 2 bytes LE each>
+# Effect 0f with speed 0 holds the picture still. Bulbs count from 0 at the plug.
+PICTURE_SCENE = "picture"
+PICTURE_KIND = 0x03
+PICTURE_SHOW = bytes([0x33, 0x05, 0x0A, 0x20, 0x03])
+PICTURE_STILL = 0x0F
+PICTURE_PACKETS_PER_MESSAGE = 12  # lights drop ptReal messages with many more packets than this
+PICTURE_MESSAGE_GAP = 0.05
+CLASSIC_C9 = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 80, 0), (255, 176, 0)]
+# Bulb counts of models tested with pictures.
+PICTURE_BULBS = {"R6871": 375, "H6871": 375}
+PICTURE_SCENES = [
+    {"category": "Custom", "name": "Classic C9 (per bulb)", "colors": CLASSIC_C9},
+]
 
 CATEGORY_LABELS = {
     "fr": {
@@ -75,16 +95,80 @@ def scene_packets(code: int, param: str | None, scene_type: int) -> list[bytes]:
     return lines
 
 
-def send_scene(ip: str, scene: dict[str, Any]) -> None:
-    lines = scene_packets(scene["code"], scene.get("param"), scene.get("type", 0))
+def _padded(data: bytes) -> bytes:
+    data = bytes(data).ljust(19, b"\0")
+    checksum = 0
+    for byte in data:
+        checksum ^= byte
+    return data + bytes([checksum])
+
+
+def picture_data(bulbs: int, colors: list[tuple[int, int, int]]) -> bytes:
+    """A still picture repeating `colors` bulb by bulb along the string."""
+    groups: dict[bytes, list[int]] = {}
+    for bulb in range(bulbs):
+        groups.setdefault(bytes(colors[bulb % len(colors)]), []).append(bulb)
+    out = bytearray([PICTURE_STILL, 0, 100, 0, 0, 0]) + len(groups).to_bytes(2, "little")
+    for color, members in groups.items():
+        high = [b for b in members if b > 255]
+        out += len(members).to_bytes(2, "little") + color + len(high).to_bytes(2, "little")
+        out += bytes(b for b in members if b <= 255)
+        out += b"".join(b.to_bytes(2, "little") for b in high)
+    return bytes(out)
+
+
+def picture_packets(bulbs: int, colors: list[tuple[int, int, int]]) -> list[bytes]:
+    data = bytearray([0xA3, 0x00, 0x01, 0x00, PICTURE_KIND])
+    lines, last_marker = 0, 1
+    for byte in picture_data(bulbs, colors):
+        if len(data) % 19 == 0:
+            lines += 1
+            last_marker = len(data) + 1
+            data += bytes([0xA3, lines])
+        data.append(byte)
+    data[last_marker] = 0xFF  # the last line is numbered ff
+    data[3] = lines + 1
+    packets = [_padded(data[i : i + 19]) for i in range(0, len(data), 19)]
+    return [*packets, _padded(PICTURE_SHOW)]
+
+
+def _ptreal(lines: list[bytes]) -> bytes:
     message = {
         "msg": {
             "cmd": "ptReal",
             "data": {"command": [base64.b64encode(line).decode() for line in lines]},
         }
     }
+    return json.dumps(message).encode()
+
+
+def send_scene(ip: str, scene: dict[str, Any]) -> None:
+    if scene.get("type") == PICTURE_SCENE:
+        lines = picture_packets(scene["bulbs"], scene["colors"])
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            for start in range(0, len(lines), PICTURE_PACKETS_PER_MESSAGE):
+                if start:
+                    time.sleep(PICTURE_MESSAGE_GAP)
+                chunk = lines[start : start + PICTURE_PACKETS_PER_MESSAGE]
+                sock.sendto(_ptreal(chunk), (ip, LAN_PORT))
+        return
+    lines = scene_packets(scene["code"], scene.get("param"), scene.get("type", 0))
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.sendto(json.dumps(message).encode(), (ip, LAN_PORT))
+        sock.sendto(_ptreal(lines), (ip, LAN_PORT))
+
+
+def picture_effects(sku: str) -> dict[str, dict[str, Any]]:
+    bulbs = PICTURE_BULBS.get(sku)
+    if not bulbs:
+        return {}
+    return {
+        f"{scene['category']} · {scene['name']}": {
+            "type": PICTURE_SCENE,
+            "bulbs": bulbs,
+            "colors": scene["colors"],
+        }
+        for scene in PICTURE_SCENES
+    }
 
 
 def _scene_param(sku: str, effect: dict[str, Any]) -> str | None:
@@ -139,12 +223,13 @@ class SceneLibrary:
 
     async def async_effects(self, sku: str) -> dict[str, dict[str, Any]]:
         sku = str(sku).upper()
+        pictures = picture_effects(sku)
         if sku not in self._cache:
             catalog = await self._hass.async_add_executor_job(self._load, sku)
             if catalog is None:
-                return {}
+                return pictures
             self._cache[sku] = catalog
-        return effect_names(self._cache[sku], self._hass.config.language)
+        return {**pictures, **effect_names(self._cache[sku], self._hass.config.language)}
 
     def _load(self, sku: str) -> dict[str, Any] | None:
         for path in (BUNDLED_DIR / f"{sku}.json", self._cache_dir / f"{sku}.json"):
