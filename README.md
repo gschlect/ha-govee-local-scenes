@@ -26,7 +26,7 @@
 > [!TIP]
 > **New in the 1.1 beta: paint your lights and preview every effect.**
 > Paint segments by hand, save your own patterns and browse all scenes with an animated preview, right from the light dialog in Home Assistant.
-> To try it, open this repository in the **Marketplace**, choose **Include pre-releases** in its menu and install the **1.1.0b1** update. With HACS on older versions of Home Assistant, enable the **Pre-release** switch of the repository instead. Feedback is very welcome, for example with a [model feedback](https://github.com/casi-3/ha-govee-local-scenes/issues/new?template=model_feedback.yml).
+> To try it, open this repository in the **Marketplace**, choose **Include pre-releases** in its menu and install the **1.1.0b2** update. With HACS on older versions of Home Assistant, enable the **Pre-release** switch of the repository instead. Feedback is very welcome, for example with a [model feedback](https://github.com/casi-3/ha-govee-local-scenes/issues/new?template=model_feedback.yml).
 
 ## ✨ Highlights
 
@@ -106,8 +106,13 @@ If no catalog can be found, the light keeps the scenes of the built-in integrati
 | H6076 | [casi-3](https://github.com/casi-3) |
 | H610A | [Shmo-jo](https://github.com/Shmo-jo) |
 | H61D5 | [casi-3](https://github.com/casi-3) |
+| H61E1 | [DevoliaEsp](https://www.reddit.com/user/DevoliaEsp) |
 | H6159 | [Shmo-jo](https://github.com/Shmo-jo) |
+| H6175 | [dansharpy](https://www.reddit.com/user/dansharpy) |
 | H706C | [rafitigay](https://github.com/rafitigay) |
+| H70C1 | [DevoliaEsp](https://www.reddit.com/user/DevoliaEsp) |
+| H70C4 | [jmartasek](https://github.com/jmartasek), [james-sweeney](https://github.com/james-sweeney), [ScottPhill-NOVA](https://github.com/ScottPhill-NOVA) |
+| H70C5 | [ScottPhill-NOVA](https://github.com/ScottPhill-NOVA) |
 | H8066 | [Shmo-jo](https://github.com/Shmo-jo) |
 | H80D1 | [jmartasek](https://github.com/jmartasek) |
 
@@ -116,6 +121,7 @@ Thanks to everyone who took the time to test their lights and report back. Other
 ## 🚧 Limitations
 
 - Music mode and DIY scenes are not supported.
+- Some models do not accept scenes over the LAN API, even though their scenes show up in the Effect menu: the H60A6 and the H601B have been reported so far.
 - The current scene is not read back from the light: if you change it in the Govee app, Home Assistant still shows the last scene it sent.
 - This is a snapshot of the built-in integration from Home Assistant 2026.10. Updates to the built-in version are not applied automatically.
 

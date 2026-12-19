@@ -153,6 +153,14 @@ def send_scene(ip: str, scene: dict[str, Any]) -> None:
                 sock.sendto(_ptreal(chunk), (ip, LAN_PORT))
         return
     lines = scene_packets(scene["code"], scene.get("param"), scene.get("type", 0))
+    _LOGGER.debug(
+        "Sending scene %s (code %s, type %s) to %s: %s",
+        scene.get("name"),
+        scene["code"],
+        scene.get("type", 0),
+        ip,
+        " | ".join(line.hex(" ") for line in lines),
+    )
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.sendto(_ptreal(lines), (ip, LAN_PORT))
 
